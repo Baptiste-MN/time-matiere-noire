@@ -313,7 +313,7 @@ onValue(ref(db,ROOT+'/people'),s=>{
 onValue(ref(db,ROOT+'/projects'),s=>{PROJECTS=s.val()||{};loaded++;onData();},fail);
 let NOTES={};
 /* Direction : tout le temps de tout le monde. Équipe : uniquement son mois en cours (les règles l'imposent aussi). */
-let unT=null, unN=null, tLoaded=false;
+let unT=null, unN=null, tLoaded=false, tPremier=false;
 const moisCourant=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;};
 function subTemps(){
   if(unT){unT();unT=null;} if(unN){unN();unN=null;}
@@ -322,8 +322,11 @@ function subTemps(){
     unT=onValue(ref(db,ROOT+'/time'),s=>{TIME=s.val()||{};ok();},fail);
     unN=onValue(ref(db,ROOT+'/timeNotes'),s=>{NOTES=s.val()||{};paintNotes();},()=>{});
   }else{
-    const m=month||moisCourant();
-    unT=onValue(ref(db,`${ROOT}/time/${m}/${mnPid}`),s=>{TIME={[m]:{[mnPid]:s.val()||{}}};ok();},fail);
+    const m=month||moisCourant(); tPremier=true;
+    unT=onValue(ref(db,`${ROOT}/time/${m}/${mnPid}`),s=>{
+      TIME={[m]:{[mnPid]:s.val()||{}}};
+      if(tPremier){tPremier=false; if(ready&&m===month) build();}   // nouveau mois chargé : on reconstruit la grille (lignes projets)
+      ok();},fail);
     unN=onValue(ref(db,`${ROOT}/timeNotes/${m}/${mnPid}`),s=>{NOTES={[m]:{[mnPid]:s.val()||{}}};paintNotes();},()=>{});
   }
 }
@@ -527,7 +530,9 @@ function paintKpi(grand,over){
 
 /* ══════════ contrôles ══════════ */
 $('#who').onchange=e=>{if(!mnAdmin)return;me=e.target.value;localStorage.setItem('mn_tt_me',me);build();};
-$('#month').onchange=e=>{month=e.target.value;if(!mnAdmin)subTemps();fillWho();build();};
+$('#month').onchange=e=>{month=e.target.value;fillWho();
+  if(!mnAdmin){TIME={};$('#grid').innerHTML='<div class="empty">…</div>';subTemps();return;}   // la grille se construit à l'arrivée des heures du mois
+  build();};
 $('#addp').onchange=e=>{
   const id=e.target.value; e.target.value='';
   if(!id||!me)return;
